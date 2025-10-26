@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, LogOut, Flame, Clock, Calendar } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { ArrowLeft, LogOut, Flame, Clock, Calendar, Target } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { toast } from "sonner";
 
@@ -18,6 +19,8 @@ const Dashboard = () => {
   const [user, setUser] = useState<any>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
+  const [goal, setGoal] = useState<any>(null);
+  const [weekProgress, setWeekProgress] = useState({ days: 0, minutes: 0 });
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -52,11 +55,42 @@ const Dashboard = () => {
 
       if (error) throw error;
       setSessions(data || []);
+
+      // Fetch user goals
+      const { data: goalData } = await supabase
+        .from("user_goals")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (goalData) {
+        setGoal(goalData);
+        calculateWeekProgress(data || [], goalData);
+      }
     } catch (error: any) {
       toast.error("Error loading sessions: " + error.message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const calculateWeekProgress = (sessionsData: Session[], goalData: any) => {
+    const now = new Date();
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay());
+    weekStart.setHours(0, 0, 0, 0);
+
+    const weekSessions = sessionsData.filter((session) => {
+      const sessionDate = new Date(session.session_date);
+      return sessionDate >= weekStart;
+    });
+
+    const uniqueDays = new Set(weekSessions.map(s => s.session_date)).size;
+    const totalWeekMinutes = weekSessions.reduce((acc, s) => acc + Math.floor(s.duration / 60), 0);
+
+    setWeekProgress({ days: uniqueDays, minutes: totalWeekMinutes });
   };
 
   const calculateStreak = () => {
@@ -135,14 +169,24 @@ const Dashboard = () => {
     <div className="min-h-screen p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex justify-between items-center">
-          <Button
-            variant="outline"
-            onClick={() => navigate("/meditate")}
-            className="gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Timer
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => navigate("/meditate")}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Timer
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => navigate("/goals")}
+              className="gap-2"
+            >
+              <Target className="h-4 w-4" />
+              Goals
+            </Button>
+          </div>
           <Button
             variant="outline"
             onClick={handleSignOut}
@@ -163,6 +207,45 @@ const Dashboard = () => {
             </CardDescription>
           </CardHeader>
         </Card>
+
+        {goal && (
+          <Card className="shadow-soft">
+            <CardHeader>
+              <CardTitle className="text-2xl">Weekly Goals Progress</CardTitle>
+              <CardDescription>Track your progress towards your meditation goals</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {goal.target_days_per_week && (
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Days this week</span>
+                    <span className="font-semibold">
+                      {weekProgress.days} / {goal.target_days_per_week} days
+                    </span>
+                  </div>
+                  <Progress 
+                    value={(weekProgress.days / goal.target_days_per_week) * 100} 
+                    className="h-3"
+                  />
+                </div>
+              )}
+              {goal.target_minutes_per_day && (
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Average daily minutes</span>
+                    <span className="font-semibold">
+                      {weekProgress.days > 0 ? Math.round(weekProgress.minutes / weekProgress.days) : 0} / {goal.target_minutes_per_day} min
+                    </span>
+                  </div>
+                  <Progress 
+                    value={weekProgress.days > 0 ? ((weekProgress.minutes / weekProgress.days) / goal.target_minutes_per_day) * 100 : 0} 
+                    className="h-3"
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card className="shadow-soft">

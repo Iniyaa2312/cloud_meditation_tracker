@@ -14,26 +14,99 @@ export type Database = {
   }
   public: {
     Tables: {
+      guided_sessions: {
+        Row: {
+          audio_url: string | null
+          created_at: string
+          description: string | null
+          duration: number
+          id: string
+          meditation_type: Database["public"]["Enums"]["meditation_type"]
+          title: string
+        }
+        Insert: {
+          audio_url?: string | null
+          created_at?: string
+          description?: string | null
+          duration: number
+          id?: string
+          meditation_type: Database["public"]["Enums"]["meditation_type"]
+          title: string
+        }
+        Update: {
+          audio_url?: string | null
+          created_at?: string
+          description?: string | null
+          duration?: number
+          id?: string
+          meditation_type?: Database["public"]["Enums"]["meditation_type"]
+          title?: string
+        }
+        Relationships: []
+      }
       meditation_sessions: {
         Row: {
           created_at: string
           duration: number
+          guided_session_id: string | null
           id: string
+          meditation_type: Database["public"]["Enums"]["meditation_type"] | null
+          notes: string | null
           session_date: string
           user_id: string
         }
         Insert: {
           created_at?: string
           duration: number
+          guided_session_id?: string | null
           id?: string
+          meditation_type?:
+            | Database["public"]["Enums"]["meditation_type"]
+            | null
+          notes?: string | null
           session_date?: string
           user_id: string
         }
         Update: {
           created_at?: string
           duration?: number
+          guided_session_id?: string | null
           id?: string
+          meditation_type?:
+            | Database["public"]["Enums"]["meditation_type"]
+            | null
+          notes?: string | null
           session_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_goals: {
+        Row: {
+          created_at: string
+          id: string
+          start_date: string
+          target_days_per_week: number | null
+          target_minutes_per_day: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          start_date?: string
+          target_days_per_week?: number | null
+          target_minutes_per_day?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          start_date?: string
+          target_days_per_week?: number | null
+          target_minutes_per_day?: number | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -46,7 +119,13 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      meditation_type:
+        | "mindfulness"
+        | "breathing"
+        | "body_scan"
+        | "loving_kindness"
+        | "guided"
+        | "unguided"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -173,6 +252,15 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      meditation_type: [
+        "mindfulness",
+        "breathing",
+        "body_scan",
+        "loving_kindness",
+        "guided",
+        "unguided",
+      ],
+    },
   },
 } as const

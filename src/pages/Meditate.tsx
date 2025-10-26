@@ -3,13 +3,20 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Play, Pause, RotateCcw, LogOut, BarChart3 } from "lucide-react";
+import { Play, Pause, RotateCcw, LogOut, BarChart3, Target } from "lucide-react";
 
 const Meditate = () => {
   const [user, setUser] = useState<any>(null);
   const [time, setTime] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
+  const [meditationType, setMeditationType] = useState("mindfulness");
+  const [guidedSessions, setGuidedSessions] = useState<any[]>([]);
+  const [selectedSession, setSelectedSession] = useState<string>("");
+  const [notes, setNotes] = useState("");
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const navigate = useNavigate();
 
@@ -33,6 +40,20 @@ const Meditate = () => {
 
     return () => subscription.unsubscribe();
   }, [navigate]);
+
+  useEffect(() => {
+    // Fetch guided sessions
+    const fetchGuidedSessions = async () => {
+      const { data } = await supabase
+        .from("guided_sessions")
+        .select("*")
+        .order("duration");
+      
+      if (data) setGuidedSessions(data);
+    };
+
+    fetchGuidedSessions();
+  }, []);
 
   useEffect(() => {
     if (isRunning) {
@@ -62,6 +83,17 @@ const Meditate = () => {
     setTime(0);
   };
 
+  const handleLoadSession = (sessionId: string) => {
+    const session = guidedSessions.find(s => s.id === sessionId);
+    if (session) {
+      setTime(0);
+      setIsRunning(false);
+      setSelectedSession(sessionId);
+      setMeditationType(session.meditation_type);
+      toast.success(`Loaded: ${session.title} (${formatTime(session.duration)})`);
+    }
+  };
+
   const handleSave = async () => {
     if (time === 0) {
       toast.error("Please meditate for at least 1 second before saving!");
@@ -71,16 +103,20 @@ const Meditate = () => {
     try {
       const { error } = await supabase
         .from("meditation_sessions")
-        .insert({
+        .insert([{
           user_id: user?.id,
           duration: time,
-          session_date: new Date().toISOString().split('T')[0]
-        });
+          session_date: new Date().toISOString().split('T')[0],
+          meditation_type: meditationType as any,
+          notes: notes || null,
+          guided_session_id: selectedSession || null
+        }]);
 
       if (error) throw error;
 
-      toast.success(`Session saved! ${formatTime(time)} of mindfulness 🧘`);
+      toast.success(`Session saved! ${formatTime(time)} of ${meditationType} 🧘`);
       handleReset();
+      setNotes("");
     } catch (error: any) {
       toast.error("Error saving session: " + error.message);
     }
@@ -96,6 +132,14 @@ const Meditate = () => {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
       <div className="absolute top-4 right-4 flex gap-2">
+        <Button
+          variant="outline"
+          onClick={() => navigate("/goals")}
+          className="gap-2"
+        >
+          <Target className="h-4 w-4" />
+          Goals
+        </Button>
         <Button
           variant="outline"
           onClick={() => navigate("/dashboard")}
@@ -123,7 +167,42 @@ const Meditate = () => {
             Find your inner peace, one breath at a time
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-8">
+        <CardContent className="space-y-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Guided Session</Label>
+              <Select value={selectedSession} onValueChange={handleLoadSession}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a guided session (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  {guidedSessions.map((session) => (
+                    <SelectItem key={session.id} value={session.id}>
+                      {session.title} - {formatTime(session.duration)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Meditation Type</Label>
+              <Select value={meditationType} onValueChange={setMeditationType}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mindfulness">Mindfulness</SelectItem>
+                  <SelectItem value="breathing">Breathing</SelectItem>
+                  <SelectItem value="body_scan">Body Scan</SelectItem>
+                  <SelectItem value="loving_kindness">Loving-Kindness</SelectItem>
+                  <SelectItem value="guided">Guided</SelectItem>
+                  <SelectItem value="unguided">Unguided</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
           <div className="flex items-center justify-center">
             <div className="relative">
               <div className={`w-64 h-64 rounded-full gradient-primary flex items-center justify-center shadow-soft ${isRunning ? 'animate-breathe' : ''}`}>
@@ -134,6 +213,17 @@ const Meditate = () => {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Session Notes (optional)</Label>
+            <Textarea
+              placeholder="How did this session feel? Any insights?"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="resize-none"
+              rows={3}
+            />
           </div>
 
           <div className="flex flex-col gap-3">
